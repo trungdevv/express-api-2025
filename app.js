@@ -1,11 +1,27 @@
-const express = require('express');
-const cors = require('cors');
-const helmet = require('helmet');
-const morgan = require('morgan');
-const path = require('path');
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { dirname } from 'path';
+import dotenv from 'dotenv';
+import connectDB from './config/database.js';
+import usersRouter from './routes/users.js';
+import systemRouter, { getRoot } from './routes/system.js';
+import authRouter from './routes/auth.js';
+
+// Load environment variables
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Connect to MongoDB
+connectDB();
 
 // Middleware
 app.use(helmet()); // Security headers
@@ -16,48 +32,11 @@ app.use(express.urlencoded({ extended: true })); // Parse URL-encoded bodies
 app.use(express.static('public')); // Serve static files
 
 // Routes
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
+app.get('/', getRoot);
+app.use('/api', systemRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/users', usersRouter);
 
-app.get('/api/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime()
-  });
-});
-
-app.get('/api/hello', (req, res) => {
-  res.json({ 
-    message: 'Hello from Express.js!',
-    version: '1.0.0'
-  });
-});
-
-// API routes
-app.get('/api/users', (req, res) => {
-  const users = [
-    { id: 1, name: 'John Doe', email: 'john@example.com' },
-    { id: 2, name: 'Jane Smith', email: 'jane@example.com' }
-  ];
-  res.json(users);
-});
-
-app.post('/api/users', (req, res) => {
-  const { name, email } = req.body;
-  if (!name || !email) {
-    return res.status(400).json({ error: 'Name and email are required' });
-  }
-  
-  const newUser = {
-    id: Date.now(),
-    name,
-    email
-  };
-  
-  res.status(201).json(newUser);
-});
 
 // 404 handler
 app.use('*', (req, res) => {
@@ -77,4 +56,4 @@ app.listen(PORT, () => {
   console.log(`👋 Hello API: http://localhost:${PORT}/api/hello`);
 });
 
-module.exports = app;
+export default app;
